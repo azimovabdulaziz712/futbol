@@ -91,11 +91,11 @@ function openPw(){
   m.innerHTML=`<div class="modal-bg" data-act="pwClose"><form class="panel modal-card" id="pwForm" novalidate role="dialog" aria-modal="true" aria-labelledby="pwT"><h2 id="pwT">Admin paroli</h2><p class="sub">Admin panelga kirish uchun parolni kiriting.</p><div class="field"><label for="pwIn">Parol</label><input type="password" id="pwIn" autocomplete="current-password"><p class="hint" id="pwErr" style="color:var(--coral)" hidden>Parol noto'g'ri. Qayta urinib ko'ring.</p></div><div class="btnrow" style="justify-content:flex-start;margin-top:16px"><button class="btn" type="submit">Kirish</button><button class="btn ghost" type="button" data-act="pwClose">Bekor qilish</button></div></form></div>`;
   m.hidden=false;const i=$("#pwIn");if(i)i.focus();
 }
-function closePw(){const m=$("#modal");m.hidden=true;m.innerHTML=""}
+function closeModal(){const m=$("#modal");m.hidden=true;m.innerHTML="";st.after=null}
 function tryPw(){
   const v=$("#pwIn").value;
   if(v!==ADMIN_PASSWORD){const e=$("#pwErr");e.hidden=false;$("#pwIn").select();return}
-  st.admin=true;ssSet("mf_admin","1");S.pend=pendingList().length;closePw();st.view="admin";window.scrollTo(0,0);render();
+  st.admin=true;ssSet("mf_admin","1");S.pend=pendingList().length;closeModal();st.view="admin";window.scrollTo(0,0);render();
 }
 
 /* ---------- sample stadiums (marked as examples) ---------- */
@@ -131,7 +131,7 @@ const ordersOfStadium=sid=>groupOrders(Object.keys(S.data.bookings).map(k=>S.dat
 const endsAt=o=>{const d=parseYmd(o.date);d.setHours(o.end,0,0,0);return d};
 
 /* ---------- state ---------- */
-const st={user:null,view:"auth",auth:{step:"role",role:null},tab:"orders",q:"",fmt:"",sort:"rec",fDress:false,fShower:false,sid:null,week:null,day:null,sel:[],month:null,ord:"upcoming",form:null,editing:false,resubmit:false,admin:false,aTab:"apps",aSeg:"pending",aMonth:null,done:null};
+const st={user:null,view:"search",auth:{step:"role",role:null},tab:"orders",q:"",fmt:"",sort:"rec",fDress:false,fShower:false,sid:null,week:null,day:null,sel:[],month:null,ord:"upcoming",form:null,editing:false,resubmit:false,admin:false,aTab:"apps",aSeg:"pending",aMonth:null,done:null};
 try{st.user=JSON.parse(lsGet("mf_user")||"null")}catch(e){st.user=null}
 const saveUser=()=>lsSet("mf_user",JSON.stringify(st.user));
 const sidOf=()=>"s_"+last9(st.user&&st.user.phone);
@@ -140,30 +140,39 @@ const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()
 const monthKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1);
 function enter(){
   const u=st.user;st.editing=false;st.resubmit=false;st.form=null;st.tab="orders";
-  if(!u)st.view=st.admin?"admin":"auth";
-  else st.view=u.role==="owner"?"owner":"search";
+  st.view=u&&u.role==="owner"?"owner":"search";
 }
-function setSession(u){st.user={id:u.id||last9(u.phone),role:u.role,name:u.name,phone:u.phone};saveUser();enter();window.scrollTo(0,0);render()}
+function setSession(u,after){
+  st.user={id:u.id||last9(u.phone),role:u.role,name:u.name,phone:u.phone};saveUser();enter();
+  const cust=u.role==="customer";
+  if(after==="book"&&cust&&st.sid)st.view="detail";
+  else if(after==="mine"&&cust)st.view="mine";
+  if(!(after==="book"&&cust))window.scrollTo(0,0);
+  render();
+  if(after==="book"&&cust&&st.sid)book();
+}
 
 /* ---------- shell ---------- */
 function header(){
   const u=st.user;let r="";
-  if(st.admin)r+=`<button class="btn sm navy" data-act="admin">Admin panel${pendingList().length?`<span class="badge">${pendingList().length}</span>`:""}</button>`;
-  else r+=`<button class="btn sm ghost" data-act="adminLogin">Admin</button>`;
-  if(u)r+=`<div class="chip-user ${u.role==="owner"?"own":""}"><span class="av">${esc((u.name||"?").trim().charAt(0).toUpperCase())}</span><span class="un"><b>${esc(u.name)}</b><small>${u.role==="owner"?"Maydon egasi":"Mijoz"}</small></span><button class="btn ghost sm" data-act="logout">Chiqish</button></div>`;
-  return `<header class="top"><div class="in bar"><button class="brand" data-act="home" aria-label="Bosh sahifa">${LOGO}<span>Maydonim</span></button><div class="right">${r}</div></div></header>`;
+  if(!u)r=`<button class="btn sm ghost" data-act="loginOpen">Kirish</button><button class="btn sm hide-sm" data-act="ownerStart">Maydon qo'shish</button>`;
+  else{
+    if(u.role==="customer")r+=`<button class="btn sm ghost" data-act="mine">Buyurtmalarim</button>`;
+    r+=`<div class="chip-user ${u.role==="owner"?"own":""}"><span class="av">${esc((u.name||"?").trim().charAt(0).toUpperCase())}</span><span class="un"><b>${esc(u.name)}</b><small>${u.role==="owner"?"Maydon egasi":"Mijoz"}</small></span><button class="btn ghost sm" data-act="logout">Chiqish</button></div>`;
+  }
+  const pc=st.admin?pendingList().length:0;
+  return `<header class="top"><div class="in bar"><div class="brand"><button class="logo-btn" data-act="adminLogin" aria-label="Admin">${LOGO}${pc?`<span class="badge">${pc}</span>`:""}</button><button class="brandtext" data-act="home">Maydonim</button></div><div class="right">${r}</div></div></header>`;
 }
 function footer(){
   return `<p class="foot">${S.mode==="shared"?"Buyurtmalar barcha foydalanuvchilar uchun umumiy.":"Hozir ma'lumotlar faqat shu brauzerda saqlanadi. Boshqa qurilmalar buyurtmalarni ko'rmaydi."}${SHOW_DEMO?" Namuna deb belgilangan maydonlar ko'rsatish uchun.":""}</p>`;
 }
 function render(){
   let v=st.view;
-  if(v==="admin"&&!st.admin)v=st.view="auth";
-  if(!st.user&&v!=="admin"&&v!=="auth")v=st.view="auth";
+  if(v==="admin"&&!st.admin)v=st.view="search";
+  if(!st.user&&(v==="owner"||v==="reg"||v==="mine"||v==="done"))v=st.view="search";
   if(st.user&&st.user.role==="owner"&&(v==="owner")&&S.ready.stadiums&&!getStadium(sidOf())){v=st.view="reg";st.editing=false;st.resubmit=false;st.form={media:{},video:"",stars:3}}
   let h="";
-  if(v==="auth")h=authView();
-  else if(v==="reg")h=regView();
+  if(v==="reg")h=regView();
   else if(v==="owner")h=ownerView();
   else if(v==="search")h=searchView();
   else if(v==="detail")h=detailView();
@@ -181,44 +190,40 @@ function softRender(){
   const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
   const v=st.view;
   if(v==="search")renderResults();
-  else if(v==="reg"||v==="auth"||v==="done")return;
+  else if(v==="reg"||v==="done")return;
   else if(v==="owner"){const s=getStadium(sidOf());if(s&&s.status==="approved"){if(st.tab==="settings")return;if(st.tab==="money"){calcMoney();return}}render()}
   else render();
 }
 
-/* ---------- auth ---------- */
-function authView(){
-  const a=st.auth;let card;
-  if(a.step==="role"){
-    card=`<div class="panel authcard"><h2>Kim sifatida davom etasiz?</h2><p class="sub">Akkaunt ochish uchun faqat ism va telefon raqam kerak.</p>
-    <div class="rolepick">
-      <button class="role r-cust" data-act="pickRole" data-r="customer"><span class="ico">${IC.user}</span><b>Mijoz</b><small>Maydon qidiraman va soatbay band qilaman</small></button>
-      <button class="role r-own" data-act="pickRole" data-r="owner"><span class="ico">${IC.field}</span><b>Maydon egasi</b><small>Maydonimni saytga qo'shaman</small></button>
-    </div>
-    <p class="switch">Akkauntingiz bormi? <button class="link" data-act="goLogin">Kirish</button></p></div>`;
-  }else{
-    const T={customer:["Mijoz akkaunti","Ism va raqamingizni kiriting. Keyingi safar shu ma'lumot bilan kirasiz.","Akkaunt ochish","c","Mijoz"],
-      owner:["Maydon egasi akkaunti","Keyingi qadamda maydon ma'lumotlarini to'ldirasiz. Admin tasdiqlagach maydon saytda chiqadi.","Davom etish","o","Maydon egasi"],
-      login:["Qaytib kirish","Ro'yxatdan o'tganda kiritgan ism va raqamingizni yozing.","Kirish","l","Kirish"]}[a.role];
-    card=`<form class="panel authcard" id="authForm" novalidate><button type="button" class="back" data-act="authBack">← Orqaga</button><div><span class="rolechip ${T[3]}">${T[4]}</span></div><h2>${T[0]}</h2><p class="sub">${T[1]}</p>
-    <div class="stack"><div class="field"><label for="aName">Ismingiz</label><input type="text" id="aName" autocomplete="name" placeholder="Ismingiz"></div>
-    <div class="field"><label for="aPhone">Telefon raqamingiz</label><input type="tel" inputmode="tel" id="aPhone" data-phone autocomplete="tel" placeholder="+998 90 123 45 67"></div>
-    <button class="btn lg" type="submit">${T[2]}</button></div></form>`;
-  }
-  return `${st.admin?`<div class="adminbox"><div><b>Admin rejimidasiz.</b><p class="meta">Maydon egalarining arizalarini admin panelda ko'rasiz.</p></div><button class="btn navy sm" data-act="admin">Admin panelga o'tish</button></div>`:""}
-  <section class="landing"><div class="hero"><svg class="lines" viewBox="0 0 300 200" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="4" y="4" width="292" height="192"/><path d="M150 4v192"/><circle cx="150" cy="100" r="30"/><rect x="4" y="50" width="50" height="100"/><rect x="246" y="50" width="50" height="100"/></svg>
-  <h1>Futbol maydonini soatbay band qiling</h1><p>Yaqin atrofdagi maydonni toping, bo'sh soatni tanlang va buyurtma bering.</p>
-  <ul class="perks"><li class="g"><i>${IC.check}</i>Bo'sh va band soatlar darrov ko'rinadi</li><li class="b"><i>${IC.clock}</i>Bir necha soatni ketma-ket tanlash mumkin</li><li class="a"><i>${IC.pin}</i>Manzil va xarita bir joyda</li></ul></div>${card}</section>`;
+/* ---------- auth (modal) ---------- */
+function openAuth(mode,after){
+  st.auth={step:"form",role:mode};st.after=after||null;
+  const T={customer:["Band qilish uchun akkaunt oching","Ism va telefon raqam yetarli. Akkauntingiz bo'lsa, shu ma'lumot bilan kirasiz.","Davom etish"],
+    login:["Kirish","Ro'yxatdan o'tganda kiritgan ism va raqamingizni yozing.","Kirish"],
+    owner:["Maydon egasi akkaunti","Ism va raqamdan keyin maydon ma'lumotlarini to'ldirasiz. Admin tasdiqlagach maydon saytda chiqadi.","Davom etish"]}[mode];
+  const btn=after==="book"?"Davom etish va band qilish":T[2];
+  const m=$("#modal");
+  m.innerHTML=`<div class="modal-bg" data-act="pwClose"><form class="panel modal-card" id="authForm" novalidate role="dialog" aria-modal="true" aria-labelledby="auT"><h2 id="auT">${T[0]}</h2><p class="sub">${T[1]}</p>
+  <div class="stack"><div class="field"><label for="aName">Ismingiz</label><input type="text" id="aName" autocomplete="name" placeholder="Ismingiz"></div>
+  <div class="field"><label for="aPhone">Telefon raqamingiz</label><input type="tel" inputmode="tel" id="aPhone" data-phone autocomplete="tel" placeholder="+998 90 123 45 67"></div>
+  <button class="btn accent lg" type="submit">${btn}</button><button class="btn ghost" type="button" data-act="pwClose">Bekor qilish</button></div></form></div>`;
+  m.hidden=false;const n=$("#aName");if(n)n.focus();
 }
 async function doAuth(){
-  const n=$("#aName").value.trim(),p=$("#aPhone").value.trim(),l9=last9(p),mode=st.auth.role;
+  const n=$("#aName").value.trim(),p=$("#aPhone").value.trim(),l9=last9(p),mode=st.auth.role,after=st.after;
   if(!n||l9.length<9){toast("Ism va to'liq telefon raqamini kiriting.");return}
   const ex=S.data.users[l9];
-  if(mode==="login"){if(!ex){toast("Bu raqam bilan akkaunt topilmadi. Yangi akkaunt oching.");return}toast("Xush kelibsiz, "+ex.name+"!");setSession(ex);return}
-  if(ex){toast(ex.role===mode?"Bu raqam bilan akkaunt bor. Xush kelibsiz, "+ex.name+"!":"Bu raqam "+(ex.role==="owner"?"maydon egasi":"mijoz")+" sifatida ro'yxatdan o'tgan. Shu akkauntga kirdingiz.");setSession(ex);return}
-  const u={id:l9,role:mode,name:n,phone:p,createdAt:Date.now()};
+  if(mode==="login"){
+    if(!ex){toast("Bu raqam bilan akkaunt topilmadi. Maydonni band qilganingizda akkaunt avtomatik ochiladi.");return}
+    closeModal();toast("Xush kelibsiz, "+ex.name+"!");setSession(ex,after);return;
+  }
+  if(ex){
+    if(ex.role!==(mode==="owner"?"owner":"customer")){toast(ex.role==="owner"?"Bu raqam maydon egasi akkauntiga tegishli. Band qilish uchun boshqa raqam kiriting.":"Bu raqam mijoz akkauntiga tegishli. Maydon egasi uchun boshqa raqam kiriting.");return}
+    closeModal();toast("Xush kelibsiz, "+ex.name+"!");setSession(ex,after);return;
+  }
+  const u={id:l9,role:mode==="owner"?"owner":"customer",name:n,phone:p,createdAt:Date.now()};
   if(!(await put("users",l9,u)))return;
-  setSession(u);
+  closeModal();toast("Akkaunt ochildi.");setSession(u,after);
 }
 
 /* ---------- owner: application form ---------- */
@@ -324,7 +329,7 @@ function ownerView(){
   if(s.status==="rejected")return rejectedView(s);
   const tabs=[["orders","Buyurtmalar"],["money","Hisob-kitob"],["settings","Maydon ma'lumotlari"]];
   const t=`<div class="tabs" role="tablist">${tabs.map(x=>`<button class="tab" role="tab" aria-selected="${st.tab===x[0]}" data-act="tab" data-t="${x[0]}">${x[1]}</button>`).join("")}</div>`;
-  const head=`<div class="dhead"><div><h2>${esc(s.name)}</h2><p class="meta">${stars(s.stars)} · ${esc(s.area)} · Sizning narx: ${money(s.price)} · mijozga: ${money(cp(s))} / soat</p></div></div>`;
+  const head=`<section class="band"><div class="bandrow"><div><h2>${esc(s.name)}</h2><p class="meta">${stars(s.stars)} · ${esc(s.area)}</p></div><div class="pricepair"><span>Sizning narx<b>${money(s.price)}</b></span><span>Mijozga ko'rinadi<b>${money(cp(s))}</b></span></div></div></section>`;
   let body="";
   if(st.tab==="orders")body=ordersTab(s);else if(st.tab==="money")body=moneyTab(s);
   else{if(!st.form)initForm();st.editing=true;body=regView()}
@@ -396,14 +401,14 @@ function saveExp(){
 }
 
 /* ---------- customer ---------- */
-function custNav(active){
-  return `<div class="pagehead"><div class="seg" role="group" aria-label="Bo'limlar"><button data-act="toSearch" aria-pressed="${active==="search"}">Maydonlar</button><button data-act="mine" aria-pressed="${active==="mine"}">Buyurtmalarim</button></div></div>`;
-}
 function searchView(){
-  return `${custNav("search")}<form class="searchbar" id="searchForm"><input type="text" id="qIn" placeholder="Joylashuv yozing, masalan: G'ozal" value="${esc(st.q)}" aria-label="Joylashuv"><button class="btn" type="submit">Qidirish</button></form>
+  return `<section class="band"><svg class="lines" viewBox="0 0 300 200" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="4" y="4" width="292" height="192"/><path d="M150 4v192"/><circle cx="150" cy="100" r="30"/><rect x="4" y="50" width="50" height="100"/><rect x="246" y="50" width="50" height="100"/></svg>
+  <div><h1>Futbol maydonini soatbay band qiling</h1><p style="margin-top:8px">Maydonni tanlang, bo'sh soatni belgilang va buyurtma bering.</p></div>
+  <form class="searchbar" id="searchForm"><input type="text" id="qIn" placeholder="Hudud, masalan: G'ozal" value="${esc(st.q)}" aria-label="Joylashuv"><button class="btn accent" type="submit">Qidirish</button></form>
   <div class="fmtrow" role="group" aria-label="Format">${[""].concat(FORMATS).map(f=>`<button class="pill" data-act="fmt" data-f="${f}" aria-pressed="${st.fmt===f}">${f||"Hammasi"}</button>`).join("")}</div>
+  ${st.user?"":`<p class="bandnote">Maydon egasimisiz? <button class="link" data-act="ownerStart">Maydoningizni saytga qo'shing</button></p>`}</section>
   <div class="filters"><label class="check"><input type="checkbox" id="fD"${st.fDress?" checked":""}> Razdevalka bor</label><label class="check"><input type="checkbox" id="fS"${st.fShower?" checked":""}> Dush bor</label>
-  <span style="flex:1"></span><label for="sortSel">Saralash</label><select id="sortSel"><option value="rec"${st.sort==="rec"?" selected":""}>Tavsiya</option><option value="price"${st.sort==="price"?" selected":""}>Arzonroq</option><option value="stars"${st.sort==="stars"?" selected":""}>Yulduz</option><option value="size"${st.sort==="size"?" selected":""}>Kattaroq</option></select></div><div id="results"></div>`;
+  <span class="sortgrp"><label for="sortSel">Saralash</label><select id="sortSel"><option value="rec"${st.sort==="rec"?" selected":""}>Tavsiya</option><option value="price"${st.sort==="price"?" selected":""}>Arzonroq</option><option value="stars"${st.sort==="stars"?" selected":""}>Yulduz</option><option value="size"${st.sort==="size"?" selected":""}>Kattaroq</option></select></span></div><div id="results"></div>`;
 }
 const pitchPh=()=>`<svg class="cover" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5" aria-hidden="true"><rect x="8" y="8" width="144" height="74"/><path d="M80 8v74"/><circle cx="80" cy="45" r="12"/><rect x="8" y="27" width="20" height="36"/><rect x="132" y="27" width="20" height="36"/></svg>`;
 function renderResults(){
@@ -446,7 +451,7 @@ function detailView(){
     days+=`<button class="day" data-act="day" data-d="${key}" aria-pressed="${st.day===key}"${pastD?" disabled":""}><small>${DS[i]}</small><b>${d.getDate()}</b><small>${closed?"yopiq":MONTHS[d.getMonth()].slice(0,3)}</small></button>`}
   const canPrev=wk>mondayOf(today()),wkEnd=new Date(wk);wkEnd.setDate(wk.getDate()+6);
   return `<button class="back" data-act="back">← Maydonlarga qaytish</button>
-  <div class="dhead"><div><h2>${esc(s.name)}</h2><p class="meta">${stars(s.stars)} · ${esc(s.area)}${s.demo?' · <span class="chip demo">Namuna</span>':""}</p></div><span class="price">${numFmt(cp(s))}<small> so'm / soat</small></span></div>
+  <section class="band"><div class="bandrow"><div><h2>${esc(s.name)}</h2><p class="meta">${stars(s.stars)} · ${esc(s.area)}${s.demo?' · <span class="chip demo">Namuna</span>':""}</p></div><span class="pricetag">${numFmt(cp(s))}<small> so'm / soat</small></span></div></section>
   <div class="cols"><div>${gal}${vid}
    <div class="facts"><div class="fact b"><small>Format</small><b>${esc(s.format)}</b></div><div class="fact"><small>O'lcham</small><b>${s.len&&s.wid?s.len+"×"+s.wid+" m":"–"}</b></div><div class="fact a"><small>Daraja</small><b>${s.stars} yulduz</b></div></div>
    ${s.extras&&s.extras.length?`<div class="chips">${s.extras.map(x=>`<span class="chip green">${esc(x)}</span>`).join("")}</div>`:""}${rooms}
@@ -465,7 +470,7 @@ function slotsHtml(s){
   const sum=n?`${hh(sel[0])}–${hh(sel[n-1]+1)} · ${n} soat`:"Vaqt tanlanmagan";
   const detail=n?`<div class="meta">${n} × ${numFmt(s.price)} + ${n} × ${numFmt(FEE)} sayt xizmati</div>`:"";
   return `<p class="hint" style="margin-top:12px">${esc(longDate(st.day))}: ish vaqti ${hh(c.from)}–${hh(c.to)}. Ketma-ket soatlarni tanlashingiz mumkin.</p><div class="slots">${g}</div><div class="legend"><span><i></i>Bo'sh</span><span><i class="b"></i>Band</span><span><i class="s"></i>Tanlangan</span></div>
-  <div class="summary"><div><div class="meta">${sum}</div><b>${money(n*cp(s))}</b>${detail}</div><button class="btn" data-act="book"${n?"":" disabled"}>Buyurtma berish</button></div>`;
+  <div class="summary"><div><div class="meta">${sum}</div><b>${money(n*cp(s))}</b>${detail}</div><button class="btn accent" data-act="book"${n?"":" disabled"}>Buyurtma berish</button></div>${st.user?"":'<p class="hint">Band qilishda ism va telefon raqamingiz so\'raladi.</p>'}`;
 }
 function toggleSlot(h){
   const s=st.sel;if(!s.length){st.sel=[h];return}
@@ -494,7 +499,7 @@ function doneView(){
 function mineView(){
   const me=last9(st.user.phone),now=new Date();
   const os=groupOrders(Object.keys(S.data.bookings).map(k=>S.data.bookings[k]).filter(b=>last9(b.phone)===me)).reverse();
-  return custNav("mine")+(os.length?os.map(o=>{const s=getStadium(o.sid)||{name:"Maydon"},up=endsAt(o)>now;
+  return `<button class="back" data-act="toSearch">← Maydonlarga qaytish</button><section class="band"><div><h2>Buyurtmalarim</h2><p>Siz band qilgan maydonlar.</p></div></section>`+(os.length?os.map(o=>{const s=getStadium(o.sid)||{name:"Maydon"},up=endsAt(o)>now;
     return `<div class="order" style="grid-template-columns:150px 1fr auto"><div class="time">${hh(o.start)}–${hh(o.end)}</div><div class="who"><b>${esc(s.name)}</b><small>${esc(longDate(o.date))} · ${o.hours.length} soat${up&&s.phone?" · "+esc(s.phone):""}</small></div><div class="sum">${money(o.total)}<br><span class="chip ${up?"green":""}">${up?"Kelgusi":"O'tgan"}</span></div></div>`}).join(""):`<div class="empty">Hali buyurtma bermagansiz. <p style="margin-top:12px"><button class="btn" data-act="toSearch">Maydon topish</button></p></div>`);
 }
 
@@ -503,7 +508,7 @@ function adminView(){
   const pc=pendingList().length;
   const tabs=[["apps","Arizalar"+(pc?` (${pc})`:"")],["rev","Sayt daromadi"]];
   const t=`<div class="tabs" role="tablist">${tabs.map(x=>`<button class="tab" role="tab" aria-selected="${st.aTab===x[0]}" data-act="aTab" data-t="${x[0]}">${x[1]}</button>`).join("")}</div>`;
-  return `<div class="pagehead"><h2>Admin panel</h2><button class="btn ghost sm" data-act="adminExit">Admin rejimidan chiqish</button></div>${t}${st.aTab==="apps"?adminApps():adminRev()}`;
+  return `<section class="band"><div class="bandrow"><div><h2>Admin panel</h2><p>Maydon arizalari va sayt daromadi.</p></div><button class="btn ghost sm" data-act="adminExit">Admin rejimidan chiqish</button></div></section>${t}${st.aTab==="apps"?adminApps():adminRev()}`;
 }
 function appCard(s){
   const imgs=gallery(s.id);
@@ -543,13 +548,12 @@ function adminRev(){
 document.addEventListener("click",async ev=>{
   const t=ev.target.closest("[data-act]");if(!t)return;const a=t.dataset.act;
   if(a==="home"){enter();render()}
-  else if(a==="logout"){st.user=null;saveUser();st.auth={step:"role",role:null};st.view=st.admin?"admin":"auth";st.form=null;st.editing=false;render()}
-  else if(a==="pickRole"){st.auth={step:"form",role:t.dataset.r};render();const n=$("#aName");if(n)n.focus()}
-  else if(a==="goLogin"){st.auth={step:"form",role:"login"};render();const n=$("#aName");if(n)n.focus()}
-  else if(a==="authBack"){st.auth={step:"role",role:null};render()}
+  else if(a==="logout"){st.user=null;saveUser();st.view="search";st.form=null;st.editing=false;window.scrollTo(0,0);render()}
+  else if(a==="loginOpen")openAuth("login");
+  else if(a==="ownerStart")openAuth("owner");
   else if(a==="admin"){if(st.admin){st.view="admin";window.scrollTo(0,0);render()}}
-  else if(a==="adminLogin")openPw();
-  else if(a==="pwClose"){if(ev.target===t||t.tagName==="BUTTON")closePw()}
+  else if(a==="adminLogin"){if(st.admin){st.view="admin";window.scrollTo(0,0);render()}else openPw()}
+  else if(a==="pwClose"){if(ev.target===t||t.tagName==="BUTTON")closeModal()}
   else if(a==="adminExit"){st.admin=false;ssSet("mf_admin",null);enter();render()}
   else if(a==="aTab"){st.aTab=t.dataset.t;render()}
   else if(a==="aSeg"){st.aSeg=t.dataset.v;render()}
@@ -573,12 +577,16 @@ document.addEventListener("click",async ev=>{
     for(const id of o.ids)await del("bookings",id);toast("Buyurtma bekor qilindi.");render()}
   else if(a==="open")openStadium(t.dataset.id);
   else if(a==="back"||a==="toSearch"){st.view="search";render()}
-  else if(a==="mine"){st.view="mine";window.scrollTo(0,0);render()}
+  else if(a==="mine"){if(!st.user){openAuth("login","mine");return}st.view="mine";window.scrollTo(0,0);render()}
   else if(a==="fmt"){st.fmt=t.dataset.f;render()}
   else if(a==="day"){st.day=t.dataset.d;st.sel=[];render()}
   else if(a==="week"){const w=new Date(st.week);w.setDate(w.getDate()+7*(+t.dataset.d));st.week=w;st.day=ymd(w<=today()?today():new Date(w));st.sel=[];render()}
   else if(a==="slot"){toggleSlot(+t.dataset.h);render()}
-  else if(a==="book")book();
+  else if(a==="book"){
+    if(!st.user){openAuth("customer","book");return}
+    if(st.user.role!=="customer"){toast("Maydon egasi akkaunti bilan band qilib bo'lmaydi.");return}
+    book();
+  }
   else if(a==="gal"){const g=$("#gal");if(g)g.scrollBy({left:g.clientWidth*(+t.dataset.d),behavior:"smooth"})}
 });
 document.addEventListener("submit",ev=>{
@@ -611,7 +619,7 @@ document.addEventListener("change",async ev=>{
   }
 });
 
-document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#modal").hidden)closePw()});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#modal").hidden)closeModal()});
 lsLoad();
 st.admin=ssGet("mf_admin")==="1";
 if(st.user)st.view=st.user.role==="owner"?"owner":"search";

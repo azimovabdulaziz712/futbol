@@ -7,8 +7,13 @@ Futbol maydonlarini soatbay band qilish sayti. Oddiy HTML, CSS va JavaScript, he
 2. "Live Server" kengaytmasini o'rnating, `index.html` ustida o'ng tugma, "Open with Live Server".
    (Yoki `index.html` faylini to'g'ridan-to'g'ri brauzerda oching.)
 
+## Sayt qanday ishlaydi
+- Sayt ochilishi bilan maydonlar ro'yxati chiqadi, kirish shart emas.
+- Mijoz "Buyurtma berish" ni bosganda ism va telefon so'raladi, akkaunt shu zahoti ochilib, buyurtma qabul qilinadi. Keyingi safar "Kirish" orqali ism va raqam bilan kiradi.
+- Maydon egasi tepadagi "Maydon qo'shish" tugmasi orqali ariza yuboradi, admin tasdiqlagach maydon saytda chiqadi.
+
 ## Admin panel
-Sahifa tepasidagi "Admin" tugmasi parol so'raydi.
+Sahifa tepasidagi logotip belgisini ("Maydonim" yozuvining chap tomonidagi ikonka) bossangiz, parol so'raydi.
 Parol `script.js` faylining boshida: `ADMIN_PASSWORD`. Uni o'zgartiring.
 
 ## Sozlamalar (`script.js` boshida)
