@@ -2,7 +2,7 @@
 "use strict";
 const FEE=5000;            /* sayt xizmati: har 1 soat uchun, mijoz narxiga qo'shiladi */
 const SHOW_DEMO=true;      /* namunaviy maydonlarni o'chirish uchun false qiling */
-const ADMIN_PASSWORD="maydon2026";   /* ADMIN PANEL PAROLI: shu qiymatni o'zgartiring */
+const ADMIN_PASSWORD="vibecode";   /* ADMIN PANEL PAROLI: shu qiymatni o'zgartiring */
 const DAYS=["Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba","Yakshanba"];
 const DS=["Du","Se","Chor","Pay","Ju","Sha","Yak"];
 const MONTHS=["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"];
